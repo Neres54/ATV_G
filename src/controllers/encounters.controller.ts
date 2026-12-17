@@ -1,26 +1,20 @@
 /**
  * Controller de Encounter.
+ *
+ * (ARQ-5) Antes, este controller consultava o banco direto só
+ * para checar "o paciente existe?". Essa checagem JÁ é do service
+ * (404 em listEncountersByPatient): o controller só traduz.
  */
 import type { Request, Response } from "express";
-import { db } from "../database";
-import { NotFoundError } from "../errors/HttpError";
-import * as encountersService from "../services/encounters.service";
+import { encountersService } from "../container";
 
-export function listByPatient(request: Request, response: Response) {
-  // Checagem rápida de existência antes de chamar o service.
-  const exists = db
-    .prepare("SELECT 1 FROM patients WHERE id = ?")
-    .get(request.params.id);
-  if (!exists) {
-    throw new NotFoundError("Paciente não encontrado.");
-  }
-
-  const encounters = encountersService.listEncountersByPatient(Number(request.params.id));
+export async function listByPatient(request: Request, response: Response) {
+  const encounters = await encountersService.listEncountersByPatient(Number(request.params.id));
   response.status(200).json(encounters);
 }
 
-export function create(request: Request, response: Response) {
-  const created = encountersService.createEncounter(
+export async function create(request: Request, response: Response) {
+  const created = await encountersService.createEncounter(
     Number(request.params.id),
     request.body,
   );

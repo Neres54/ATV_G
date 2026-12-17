@@ -1,68 +1,42 @@
 /**
- * Service de Encounter.
- *
- * TODO ARQ-2 — mesmo movimento do ARQ-1: extrair
- * `repositories/encounters.repository.ts` (interface + adapter
- * SQLite) e remover o `import { db }` daqui.
- *
- * TODO AUTH-8 — (parte NÃO guiada) quando `professional_id`
- * existir em encounters, `createEncounter` passa a registrar
- * QUEM registrou — e nasce aqui a regra de domínio da matriz
- * de permissões que middleware nenhum resolve sozinho.
+ * Service de Encounter. Recebe o repository (port) e o service de
+ * Patient (para o 404 de "paciente não existe") — nunca o banco.
  */
-import { db } from "../database";
 import { NotFoundError } from "../errors/HttpError";
-import { getPatientById } from "./patients.service";
+import type { EncountersRepository } from "../repositories/encounters.repository";
 import type { CreateEncounterInput } from "../validation/encounters.schemas";
+import type { PatientsService } from "./patients.service";
 
-type EncounterRow = {
-  id: number;
-  patient_id: number;
-  started_at: string;
-  chief_complaint: string;
-  notes: string | null;
-};
+export function createEncountersService(
+  encounters: EncountersRepository,
+  patientsService: PatientsService,
+) {
+  async function getEncounterById(id: number) {
+    const encounter = await encounters.findById(id);
+    if (!encounter) {
+      throw new NotFoundError("Atendimento não encontrado.");
+    }
+    return encounter;
+  }
 
-function toEncounterJson(row: EncounterRow) {
   return {
-    id: row.id,
-    patientId: row.patient_id,
-    startedAt: row.started_at,
-    chiefComplaint: row.chief_complaint,
-    notes: row.notes,
+    async listEncountersByPatient(patientId: number) {
+      await patientsService.getPatientById(patientId); // 404 se o paciente não existe
+      return encounters.findByPatientId(patientId);
+    },
+
+    getEncounterById,
+
+    async createEncounter(patientId: number, input: CreateEncounterInput) {
+      await patientsService.getPatientById(patientId);
+      const id = await encounters.create(patientId, {
+        startedAt: input.startedAt,
+        chiefComplaint: input.chiefComplaint,
+        notes: input.notes ?? null,
+      });
+      return getEncounterById(id);
+    },
   };
 }
 
-const SELECT = "SELECT id, patient_id, started_at, chief_complaint, notes FROM encounters";
-
-export function listEncountersByPatient(patientId: number) {
-  getPatientById(patientId); // 404 se o paciente não existe
-
-  // Ordenamos no SQL: o banco tem índice e o dado chega pronto.
-  const rows = db
-    .prepare(`${SELECT} WHERE patient_id = ? ORDER BY started_at DESC`)
-    .all(patientId) as EncounterRow[];
-
-  return rows.map(toEncounterJson);
-}
-
-export function getEncounterById(id: number) {
-  const row = db.prepare(`${SELECT} WHERE id = ?`).get(id) as EncounterRow | undefined;
-  if (!row) {
-    throw new NotFoundError("Atendimento não encontrado.");
-  }
-  return toEncounterJson(row);
-}
-
-export function createEncounter(patientId: number, input: CreateEncounterInput) {
-  getPatientById(patientId);
-
-  const result = db
-    .prepare(
-      `INSERT INTO encounters (patient_id, started_at, chief_complaint, notes)
-       VALUES (?, ?, ?, ?)`,
-    )
-    .run(patientId, input.startedAt, input.chiefComplaint, input.notes ?? null);
-
-  return getEncounterById(Number(result.lastInsertRowid));
-}
+export type EncountersService = ReturnType<typeof createEncountersService>;
