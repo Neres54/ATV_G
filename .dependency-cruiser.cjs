@@ -44,6 +44,14 @@ module.exports = {
       from: { path: "^src/services" },
       to: { path: "^src/(controllers|routes|middlewares)|^node_modules/(express|multer)" },
     },
+    {
+      name: "so-repositories-importam-o-driver",
+      comment:
+        "ARQ-6: só a camada de repositories conhece o driver do banco (better-sqlite3/Prisma). Se um service ou controller importa o driver, a fronteira vazou. A regra nasceu DEPOIS da camada: regra que sempre grita é ruído.",
+      severity: "error",
+      from: { path: "^src/(?!repositories)", pathNot: "^src/database\\.ts$" },
+      to: { path: "^src/database|^node_modules/(better-sqlite3|@prisma)" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
