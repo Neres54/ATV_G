@@ -6,11 +6,13 @@
   "description": "Projeto-fio do Topico 3 - Programacao para Internet II (IFPI): camadas, ORM e auth na era do dev com IA",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "db:reset": "tsx scripts/reset-db.ts",
+    "db:reset": "prisma migrate reset --force",
     "check": "tsc --noEmit",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "test": "tsx --test tests/*.test.ts",
-    "gate": "bash gate.sh"
+    "gate": "bash gate.sh",
+    "db:reset:legacy": "tsx scripts/reset-db.ts",
+    "db:generate": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.16.1",
@@ -32,5 +34,8 @@
     "prisma": "^6.16.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
+  },
+  "prisma": {
+    "seed": "tsx scripts/seed.ts"
   }
 }
