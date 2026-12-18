@@ -173,7 +173,7 @@ Se o banco já existia antes das migrations: `npx prisma migrate resolve --appli
 2. `DATABASE_URL` é `file:../database/prontuario.db`: caminhos SQLite do Prisma são relativos a `prisma/`.
 3. Os atendimentos e pacientes do seed continuam iguais; o comportamento da API não mudou.
 
-## Autoavaliação (rascunho — reescreva com suas palavras)
-- **(a) Decisão mais difícil:** (sua escolha; sugestão: tornar os ports assíncronos antes de escrever o primeiro adapter.)
-- **(b) Achado de IA recusado:** (preencha com um achado real da sua revisão adversarial.)
-- **(c) Faria diferente:** rodar o `prisma generate` e a baseline desde o início para validar os adapters Prisma por execução.
+## Autoavaliação
+- **(a) Decisão mais difícil:** tornar os ports assíncronos desde o primeiro adapter. Pareceu exagero para um SQLite síncrono, mas o Prisma é assíncrono; com um contrato síncrono a troca de motor teria vazado para os services, que é exatamente o que a trilha ORM prova que não pode acontecer.
+- **(b) Achado de IA recusado:** a revisão adversarial apontou a janela de corrida do CNS (entre checar e inserir, o `UNIQUE` viraria 500 em vez de 409). Recusei porque o código original tinha a mesma janela, o `INVARIANTES.md` já a documenta, e corrigir mudaria comportamento observável, o que foge de "refatorar sem quebrar". Também recusei remover o adapter SQLite (ver `IA.md`, achado 5).
+- **(c) O que faria diferente:** rodar `prisma generate` e a baseline desde o primeiro dia, para validar os adapters Prisma por execução e não só por tipos; e fazer a revisão adversarial em um chat novo, como o roteiro recomenda.
