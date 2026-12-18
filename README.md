@@ -132,3 +132,48 @@ e para qualquer agente que trabalhe aqui (está no `AGENTS.md`).
 | `mergeParams` — `req.params.id` undefined | Router aninhado sem `{ mergeParams: true }` |
 | `arch` verde "do nada" | Alguém editou `.dependency-cruiser.cjs` — isso reprova a entrega (AGENTS.md § Do-not) |
 | 401 em tudo depois da trilha AUTH | Falta `JWT_SECRET` no `.env` (copie de `.env.example`) |
+
+
+---
+
+# Entrega — Atividade G, Nível 1 (Refatorar sem quebrar: ARQ + ORM)
+
+**Escopo desta entrega:** Nível 1. A trilha AUTH (Nível 2) e o Nível 3 não foram entregues.
+
+## O que foi feito
+- **ARQ-1..3:** ports `PatientsRepository`, `EncountersRepository` e `MedicationsRepository` em `src/repositories/` (assíncronos, para que a troca de motor não vaze para o service) + adapters better-sqlite3 em `src/repositories/sqlite/`. Todo SQL e a tradução snake_case→camelCase moram nos adapters. Os services viraram fábricas que recebem o repository; `src/container.ts` monta o grafo.
+- **ARQ-4:** `medications.service` recebia o `Request` do Express (service conhecendo a web). Agora recebe o id; o controller faz a tradução.
+- **ARQ-5:** `encounters.controller` consultava o banco direto. A checagem de "paciente existe" já era do service (404), então foi removida do controller.
+- **ARQ-6:** regra `so-repositories-importam-o-driver` no `.dependency-cruiser.cjs` (somente adição; nenhuma regra existente foi removida ou afrouxada). Validada com teste negativo: um service importando `src/database` ou `@prisma/client` passa a ser acusado. `src/database.ts` é excluído como *origem* da regra porque é o próprio wrapper do driver.
+- **ORM-1..5:** `prisma/schema.prisma` com `@map/@@map`, baseline `0_init` e `PrismaPatients/Encounters/MedicationsRepository` implementando as MESMAS interfaces. A escolha do adapter fica só em `src/container.ts` (`PERSISTENCE=prisma|sqlite`). Os services não mudaram ao trocar o motor.
+
+## Como rodar
+```bash
+npm install
+cp .env.example .env               # troque o JWT_SECRET (usado pela trilha AUTH, não entregue aqui)
+npx prisma generate
+npm run db:reset                   # prisma migrate reset --force (+ seed)
+npm run gate
+npm run dev                        # http://localhost:3000
+```
+Sem os binários do Prisma: `PERSISTENCE=sqlite` no `.env` e `npm run db:reset:legacy`.
+Se o banco já existia antes das migrations: `npx prisma migrate resolve --applied 0_init`.
+
+## Conferência dos critérios do Nível 1
+| Critério | Como verificar | Resultado |
+|---|---|---|
+| `npm run gate` inteiro verde | `npm run gate` | ver IA.md |
+| `tests/api.smoke.test.ts` sem alteração | `git diff c2f03e8 -- tests gate.sh public` (vazio) | sem diff |
+| Régua só ganhou a regra do ARQ-6 | `git diff c2f03e8 -- .dependency-cruiser.cjs` | só adições |
+| Nenhum `import { db }` fora de `src/repositories/` | `grep -rn 'from ".*database"' src scripts tests \| grep -v src/repositories/` | nenhum |
+| Frontend intocado | `git diff c2f03e8 -- public` | sem diff |
+
+## Decisões e observações
+1. Ports assíncronos desde o início: o Prisma é assíncrono; um contrato síncrono faria a troca de motor vazar para o service.
+2. `DATABASE_URL` é `file:../database/prontuario.db`: caminhos SQLite do Prisma são relativos a `prisma/`.
+3. Os atendimentos e pacientes do seed continuam iguais; o comportamento da API não mudou.
+
+## Autoavaliação (rascunho — reescreva com suas palavras)
+- **(a) Decisão mais difícil:** (sua escolha; sugestão: tornar os ports assíncronos antes de escrever o primeiro adapter.)
+- **(b) Achado de IA recusado:** (preencha com um achado real da sua revisão adversarial.)
+- **(c) Faria diferente:** rodar o `prisma generate` e a baseline desde o início para validar os adapters Prisma por execução.
