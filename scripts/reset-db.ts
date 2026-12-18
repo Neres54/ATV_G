@@ -8,19 +8,24 @@
  * os binários do Prisma e para PERSISTENCE=sqlite. Ele NÃO cria a
  * tabela _prisma_migrations — se for usar o Prisma depois, prefira
  * `npm run db:reset`.
+ *
+ * Abre a PRÓPRIA conexão (nada fora de src/repositories/ importa o `db` do app).
  */
+import Database from "better-sqlite3";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { db, DATABASE_FILE } from "../src/database";
 
-db.pragma("foreign_keys = OFF");
-const tables = db
+const DATABASE_FILE = join(process.cwd(), "database", "prontuario.db");
+const conn = new Database(DATABASE_FILE);
+
+conn.pragma("foreign_keys = OFF");
+const tables = conn
   .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
   .all() as { name: string }[];
 for (const { name } of tables) {
-  db.exec(`DROP TABLE IF EXISTS "${name}"`);
+  conn.exec(`DROP TABLE IF EXISTS "${name}"`);
 }
-db.pragma("foreign_keys = ON");
+conn.pragma("foreign_keys = ON");
 
 const migrationsDir = join(process.cwd(), "prisma", "migrations");
 const folders = readdirSync(migrationsDir, { withFileTypes: true })
@@ -29,9 +34,10 @@ const folders = readdirSync(migrationsDir, { withFileTypes: true })
   .sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b));
 
 for (const folder of folders) {
-  db.exec(readFileSync(join(migrationsDir, folder, "migration.sql"), "utf8"));
+  conn.exec(readFileSync(join(migrationsDir, folder, "migration.sql"), "utf8"));
   console.log(`migration aplicada: ${folder}`);
 }
+conn.close();
 
 await import("./seed");
 
