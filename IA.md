@@ -103,12 +103,20 @@ Ambiente: chat do Claude, `PERSISTENCE=sqlite` (sem binários do Prisma). `gitle
 GATE VERDE ✔ — pronto para PR (cole ESTA saída como evidência)
 ```
 
-## Execução com Prisma (minha máquina) — colar aqui depois de rodar
+## Execução com Prisma (minha máquina) — 
 ```bash
 npx prisma generate
 npm run db:reset
-npm run gate 2>&1 | tee gate-saida.txt
+npx tsc --noEmit
+npx depcruise src --config .dependency-cruiser.cjs
+npm run test
 ```
 ```
-(cole aqui a saída do seu npm run gate)
-```
+Rodado no PowerShell (Windows), executando manualmente as 3 primeiras checagens do gate.sh, porque não tenho bash. A checagem de segredos (gitleaks) não foi executada.
+
+tsc --noEmit: sem erros (sem saída)
+✔ no dependency violations found (43 modules, 79 dependencies cruised)
+# tests 17
+# pass 10
+# fail 0
+# skipped 7
